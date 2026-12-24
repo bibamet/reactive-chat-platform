@@ -1,0 +1,25 @@
+databaseChangeLog:
+  - include:
+      relativeToChangelogFile: true
+      file: ./2025-07-24/db-cumulative-changelog.yaml
+  - include:
+      relativeToChangelogFile: true
+      file: ./2025-08-04/db-cumulative-changelog.yaml
+  - include:
+      relativeToChangelogFile: true
+      file: ./2025-10-31/db-cumulative-changelog.yaml
+  - include:
+      relativeToChangelogFile: true
+      file: ./2026-01-22/db-cumulative-changelog.yaml
+  - include:
+      relativeToChangelogFile: true
+      file: ./2026-05-24/db-cumulative-changelog.yaml
+  - include:
+      relativeToChangelogFile: true
+      file: ./2026-05-27/db-cumulative-changelog.yaml
+  - include:
+      relativeToChangelogFile: true
+      file: ./2026-06-12/db-cumulative-changelog.yaml
+  - include:
+      relativeToChangelogFile: true
+      file: ./2026-07-09/db-cumulative-changelog.yaml

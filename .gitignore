@@ -1,0 +1,73 @@
+# IDE / Gradle
+.idea/
+.gradle/
+**/.gradle/
+**/build/
+**/out/
+*.iml
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+**/*-approle.env
+**/*.backup
+**/*.bak
+**/*.jks
+**/*.p12
+**/*.key
+
+# Local databases and state
+**/dbdata/
+**/dbroot/
+**/kafka-data/
+**/redis_data/
+minio-data/
+unleash-data/
+vault_data/
+vault-audit/
+
+# Generated diagnostics
+compose-resolved.yaml
+
+# Local screenshots
+Скрины_keycloak/
+
+# Local deployment state and sensitive artifacts
+vault-keys.txt
+backups/
+.deployment/
+вывод*.txt
+
+# Local deployment data and diagnostics
+portfolio-prep-backups/
+
+# Portfolio deployment cleanup
+**/.kotlin/
+*.log
+*.rdb
+*.aof
+*.dump
+*.zip
+*.tar
+*.tar.gz
+*.sql.gz
+/test.txt
+/files-upload-implementation.txt
+**/*-audit.txt
+/docker-compose-keycloak-test.override.yaml
+/docker-compose-unleash-test.override.yaml
+/docker-compose-vault-test.override.yaml
+/docker-compose-vault-test.yaml
+
+# Exclude legacy projects and private keys
+/ChatAPI/
+/FrontWebFluxProject/
+**/private_key.pem
+
+# Keep required PostgreSQL initialization script
+!/OAuth2/OAuth2LogInKeyCloak/src/main/resources/db/dbroot/
+/OAuth2/OAuth2LogInKeyCloak/src/main/resources/db/dbroot/*
+!/OAuth2/OAuth2LogInKeyCloak/src/main/resources/db/dbroot/init.sql
+**/.local-jwt/
+websocket-chat/src/main/resources/security/public_key.pem

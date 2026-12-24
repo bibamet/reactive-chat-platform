@@ -1,0 +1,107 @@
+services:
+  database:
+    image: postgres:14.2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5433:5432"
+    networks:
+      shared-net:
+    environment:
+      POSTGRES_DB: 'chatdb'
+      POSTGRES_USER: ${CHAT_POSTGRES_USER:?CHAT_POSTGRES_USER is not set}
+      POSTGRES_PASSWORD: ${CHAT_POSTGRES_PASSWORD:?CHAT_POSTGRES_PASSWORD is not set}
+      PGDATA: '/var/lib/postgresql/data/pgdata'
+    volumes:
+      - chat_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      retries: 5
+      timeout: 5s
+
+  liquibase:
+    # Liquibase 4.31.1, Alpine
+    image: liquibase/liquibase@sha256:d7e17e2d234835fe132c4c46ec1af7d7d490710e882db162abb15593c4948fe8
+    working_dir: /liquibase/changelog
+    networks:
+      shared-net:
+    depends_on:
+      database:
+        condition: service_healthy
+    volumes:
+      - ./src/main/resources/db/changelog:/liquibase/changelog:ro
+    environment:
+      - LIQUIBASE_COMMAND_USERNAME=${CHAT_POSTGRES_USER:?CHAT_POSTGRES_USER is not set}
+      - LIQUIBASE_COMMAND_PASSWORD=${CHAT_POSTGRES_PASSWORD:?CHAT_POSTGRES_PASSWORD is not set}
+      - LIQUIBASE_COMMAND_URL=jdbc:postgresql://database:5432/chatdb
+      - LIQUIBASE_COMMAND_CHANGELOG_FILE=db.changelog-master.yaml
+    command: ["update"]
+
+  app:
+    build:
+      context: ..
+      dockerfile: websocket-chat/Dockerfile
+    ports:
+      - "127.0.0.1:8082:8082"
+      - "127.0.0.1:9090:9090"
+    environment:
+#      REACTIVE_DB_URL: r2dbc:postgresql://database:5432/chatdb
+#      DB_URL: jdbc:postgresql://database:5432/chatdb
+#      DB_USERNAME: ${CHAT_POSTGRES_USER:?CHAT_POSTGRES_USER is not set}
+#      DB_PASSWORD: ${CHAT_POSTGRES_PASSWORD:?CHAT_POSTGRES_PASSWORD is not set}
+      SPRING_LIQUIBASE_ENABLE: "false"
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      OAUTH_ISSUER_URI: http://keycloak-login:8084/realms/demo
+      KAFKA_BOOTSTRAP_SERVERS: kafka-chat:9092
+      SPRING_CLOUD_VAULT_URI: http://vault:8200
+      SPRING_CLOUD_VAULT_AUTHENTICATION: approle
+      S3_STORAGE_URL: http://storage-s3:9000
+      S3_PRESIGNER_URL: ${S3_PRESIGNER_URL:-http://localhost:9000}
+      S3_BUCKET_NAME: chat-messages
+      UNLEASH_API_KEY: ${UNLEASH_API_KEY}
+      SPRING_DATA_REDIS_HOST: 'redis'
+      SPRING_DATA_REDIS_PORT: '6379'
+      APP_JWT_KEY_DIRECTORY: /var/lib/chat-jwt/keys
+    networks:
+      shared-net:
+    volumes:
+      - vault_chat_credentials:/vault-chat-credentials:ro
+      - ./app-entrypoint.sh:/app-entrypoint.sh:ro
+      - chat_jwt_keys:/var/lib/chat-jwt
+    entrypoint: ["/bin/sh", "/app-entrypoint.sh"]
+    command: ["java", "-jar", "/app/app.jar"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      keycloak-login:
+        condition: service_healthy
+      liquibase:
+        condition: service_completed_successfully
+      vault-unseal:
+        condition: service_completed_successfully
+      vault-approle-init:
+        condition: service_completed_successfully
+      vault-kv-init:
+        condition: service_completed_successfully
+      minio-init:
+        condition: service_completed_successfully
+      kafka-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - --max-time
+        - "3"
+        - http://127.0.0.1:8082/actuator/health/readiness
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  chat_postgres_data:
+  chat_jwt_keys:

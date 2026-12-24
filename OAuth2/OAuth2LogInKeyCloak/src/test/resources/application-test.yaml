@@ -1,0 +1,26 @@
+spring:
+  cloud:
+    vault:
+      enabled: false
+
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak-oidc:
+            provider: keycloak-oidc-test
+        provider:
+          keycloak-oidc-test:
+            authorization-uri: http://localhost:8084/realms/demo/protocol/openid-connect/auth
+            token-uri: http://localhost:8084/realms/demo/protocol/openid-connect/token
+            user-info-uri: http://localhost:8084/realms/demo/protocol/openid-connect/userinfo
+            jwk-set-uri: http://localhost:8084/realms/demo/protocol/openid-connect/certs
+            user-name-attribute: sub
+
+  kafka:
+    listener:
+      auto-startup: false
+
+url: r2dbc:postgresql://localhost:5432/testdb
+username: test
+password: test

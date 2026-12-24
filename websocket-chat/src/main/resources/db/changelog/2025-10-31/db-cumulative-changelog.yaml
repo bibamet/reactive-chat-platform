@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1
+      author: KPV
+      changes:
+        - sqlFile:
+            relativeToChangelogFile: true
+            path: ./alter-table-timestamp-and-indexes.sql

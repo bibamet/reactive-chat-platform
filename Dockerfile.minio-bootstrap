@@ -1,0 +1,24 @@
+FROM minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e AS minio-client
+
+FROM alpine@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
+
+RUN apk add --no-cache \
+        jq \
+        curl \
+        ca-certificates \
+    && addgroup -S -g 10003 bootstrap \
+    && adduser -S -D -H \
+        -u 10003 \
+        -G bootstrap \
+        -h /tmp \
+        bootstrap
+
+COPY --from=minio-client /usr/bin/mc /usr/local/bin/mc
+
+ENV HOME=/tmp
+
+USER 10003:10003
+
+WORKDIR /tmp
+
+ENTRYPOINT ["/bin/sh"]

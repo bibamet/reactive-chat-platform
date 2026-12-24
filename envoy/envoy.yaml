@@ -1,0 +1,107 @@
+static_resources:
+
+  listeners:
+    - name: main_http_listener
+
+      address:
+        socket_address:
+          address: 0.0.0.0
+          port_value: 8080
+
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: ingress_http
+
+                upgrade_configs:
+                  - upgrade_type: websocket
+
+                route_config:
+                  name: local_route
+
+                  virtual_hosts:
+                    - name: backend_services
+                      domains:
+                        - "*"
+
+                      routes:
+
+                        - match:
+                            prefix: "/ws/chat"
+                          route:
+                            cluster: ws_chat_cluster
+                            timeout: 0s
+
+                        - match:
+                            prefix: "/ws/"
+                          route:
+                            cluster: ws_chat_cluster
+                            prefix_rewrite: "/"
+                            timeout: 15s
+
+                        - match:
+                            prefix: "/"
+                          route:
+                            cluster: bff_cluster
+                            timeout: 15s
+
+                      request_headers_to_add:
+                        - header:
+                            key: X-Forwarded-Proto
+                            value: "%REQ(:SCHEME)%"
+                          append_action: OVERWRITE_IF_EXISTS_OR_ADD
+
+                        - header:
+                            key: X-Forwarded-Host
+                            value: "%REQ(:AUTHORITY)%"
+                          append_action: OVERWRITE_IF_EXISTS_OR_ADD
+
+                        - header:
+                            key: X-Forwarded-Port
+                            value: "8081"
+                          append_action: OVERWRITE_IF_EXISTS_OR_ADD      
+
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+                
+
+  clusters:
+    - name: bff_cluster
+      type: STRICT_DNS
+      connect_timeout: 3s
+
+      load_assignment:
+        cluster_name: bff_cluster
+
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: bff-keycloak-service
+                      port_value: 8085
+
+    - name: ws_chat_cluster
+      type: STRICT_DNS
+      connect_timeout: 3s
+
+      load_assignment:
+        cluster_name: ws_chat_cluster
+
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: app
+                      port_value: 8082
+
+admin:
+  address:
+    socket_address:
+      address: 0.0.0.0
+      port_value: 9901

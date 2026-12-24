@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 2
+      author: KPV
+      changes:
+        - sqlFile:
+            relativeToChangelogFile: true
+            path: ./create-technical-records.sql

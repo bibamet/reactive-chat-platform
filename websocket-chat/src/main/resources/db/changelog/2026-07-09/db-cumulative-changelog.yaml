@@ -1,0 +1,8 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1
+      author: kpv
+      changes:
+        - sqlFile:
+            path: add-column-uploaded_at-to-files-metadata.sql
+            relativeToChangelogFile: true

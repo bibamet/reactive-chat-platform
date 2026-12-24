@@ -1,0 +1,110 @@
+spring:
+  application:
+    name: websocket-chat
+  r2dbc:
+    url: ${r2dbc_url}
+    username: ${username}
+    password: ${password}
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    enabled: ${SPRING_LIQUIBASE_ENABLE:true}
+  datasource:
+    url: ${url}
+    username: ${username}
+    password: ${password}
+  devtools:
+    remote:
+      restart:
+        enabled: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OAUTH_ISSUER_URI:http://keycloak-login:8084/realms/demo}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka-chat:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        # Надёжность
+        acks: all
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+
+        # Поведение при ошибках/нагрузке
+        retries: 2147483647
+        delivery.timeout.ms: 120000
+        request.timeout.ms: 30000
+
+        # Производительность
+        linger.ms: 5
+        batch.size: 32768
+
+  webflux:
+    multipart:
+      max-in-memory-size: 256KB
+      max-disk-usage-per-part: 20MB
+      max-parts: 5
+      max-headers-size: 8KB
+      file-storage-directory: ${java.io.tmpdir}/websocket-chat-multipart
+
+  cloud:
+    vault:
+      uri: ${SPRING_CLOUD_VAULT_URI:http://localhost:8200}
+      authentication: ${SPRING_CLOUD_VAULT_AUTHENTICATION:approle}
+      app-role:
+        role-id: ${VAULT_ROLE_ID}
+        secret-id: ${VAULT_SECRET_ID}
+      fail-fast: true
+
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      timeout: ${SPRING_DATA_REDIS_TIMEOUT:2000}
+
+logging:
+  level:
+    org.springframework.cloud.vault: INFO
+    org.springframework.vault: INFO
+
+app:
+  kafka:
+    topics:
+      chat-messages: chat-messages
+  s3:
+    url: ${S3_STORAGE_URL:http://localhost:9000}
+    presigner-url: ${S3_PRESIGNER_URL:http://localhost:9000}
+    bucket: ${S3_BUCKET_NAME:chat-messages}
+  unleash:
+    api-url: ${UNLEASH_API_URL:http://unleash:4242/api/}
+    api-key: ${UNLEASH_API_KEY}
+
+server:
+  port: 8082
+
+grpc:
+  server:
+    port: 9090
+
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+---
+
+spring:
+  config:
+    activate:
+      on-profile: "!test"
+    import:
+      - vault:///kv/ws-chat/db
+      - vault:///kv/ws-chat/s3

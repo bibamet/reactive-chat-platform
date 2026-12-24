@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: 1
+      author: kpv
+      changes:
+        - sqlFile:
+            relativeToChangelogFile: true
+            path: ./alter-table-messages-message-id.sql
+        - sqlFile:
+            relativeToChangelogFile: true
+            path: ./update-messages-uuid.sql
+        - sqlFile:
+            relativeToChangelogFile: true
+            path: ./add_constraint_message_id_not_null.sql

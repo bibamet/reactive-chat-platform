@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: websocket-chat
+  r2dbc:
+    url: ${REACTIVE_DB_URL:r2dbc:postgresql://localhost:5432/chatdb}
+    username: ${DB_USERNAME:chatadmin}
+    password: ${DB_PASSWORD:chat-password}
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/chatdb}
+    username: ${DB_USERNAME:chatadmin}
+    password: ${DB_PASSWORD:chat-password}
+
+  cloud:
+    vault:
+      enabled: false
+
+server:
+  port: 8082
+
+app:
+  s3:
+    url: http://localhost:9000
+    presigner-url: http://localhost:9000
+    bucket: chat-messages
+    access-key: test-access-key
+    secret-key: test-secret-key

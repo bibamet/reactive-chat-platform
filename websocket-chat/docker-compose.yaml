@@ -1,0 +1,3 @@
+include:
+  - path: ./docker-compose-base.yaml
+  - path: ./docker-compose-kafka.yaml

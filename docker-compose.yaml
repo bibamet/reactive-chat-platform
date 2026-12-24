@@ -1,0 +1,11 @@
+include:
+  - path: ./websocket-chat/docker-compose.yaml
+  - path: ./OAuth2/OAuth2LogInKeyCloak/compose.yaml
+  - path: ./docker-compose-vault.yaml
+  - path: ./docker-compose-s3.yaml
+  - path: ./docker-compose-unleash.yaml
+  - path: ./docker-compose-envoy.yaml
+
+networks:
+  shared-net:
+    driver: bridge

@@ -1,0 +1,142 @@
+services:
+  vault:
+    image: hashicorp/vault:1.16
+    ports:
+      - "127.0.0.1:8200:8200"
+    environment:
+      VAULT_ADDR: "http://vault:8200"
+      SKIP_SETCAP: "1"
+    volumes:
+      - vault_data:/vault/file
+      - ./vault-config.hcl:/vault/config.hcl:ro
+      - vault_audit_data:/vault/audit
+      - ./set-permissions.sh:/vault/set-permissions.sh:ro
+    entrypoint: ["/bin/sh", "/vault/set-permissions.sh"]
+    command: [ "vault", "server", "-config=/vault/config.hcl" ]
+    networks:
+      - shared-net
+
+  vault-unseal:
+    image: hashicorp/vault:1.16
+    depends_on:
+      vault:
+        condition: service_started
+    volumes:
+      - ./vault-unseal.sh:/vault-unseal.sh:ro
+      - ./vault-bootstrap-tokens.sh:/vault-bootstrap-tokens.sh:ro
+      - ./bff-policy.hcl:/vault/bff-policy.hcl:ro
+      - ./bff-approle-bootstrap.hcl:/vault/bff-approle-bootstrap.hcl:ro
+      - ./ws-chat-policy.hcl:/vault/ws-chat-policy.hcl:ro
+      - ./ws-chat-approle-bootstrap.hcl:/vault/ws-chat-approle-bootstrap.hcl:ro
+      - ./kv-bootstrap-policy.hcl:/vault/kv-bootstrap-policy.hcl:ro
+      - vault_approle_bootstrap:/vault-approle-bootstrap
+      - vault_kv_bootstrap:/vault-kv-bootstrap
+    environment:
+      VAULT_ADDR: "http://vault:8200"
+      UNSEAL_KEY1: "${UNSEAL_KEY1}"
+      UNSEAL_KEY2: "${UNSEAL_KEY2}"
+      VAULT_TOKEN: "${VAULT_TOKEN}"
+      KV_BOOTSTRAP_TOKEN_FILE: /vault-kv-bootstrap/bootstrap-kv.token
+      BFF_BOOTSTRAP_TOKEN_FILE: /vault-approle-bootstrap/bootstrap-bff.token
+      WS_CHAT_BOOTSTRAP_TOKEN_FILE: /vault-approle-bootstrap/bootstrap-ws-chat.token
+    entrypoint: ["/bin/sh", "/vault-unseal.sh"]
+    restart: "no"
+    networks:
+      - shared-net
+
+  vault-bootstrap-refresh:
+    image: hashicorp/vault:1.16
+    profiles:
+      - maintenance
+    user: "0:0"
+    environment:
+      VAULT_ADDR: "http://vault:8200"
+      BFF_BOOTSTRAP_TOKEN_FILE: /vault-approle-bootstrap/bootstrap-bff.token
+      WS_CHAT_BOOTSTRAP_TOKEN_FILE: /vault-approle-bootstrap/bootstrap-ws-chat.token
+      KV_BOOTSTRAP_TOKEN_FILE: /vault-kv-bootstrap/bootstrap-kv.token
+    volumes:
+      - ./vault-bootstrap-tokens.sh:/vault-bootstrap-tokens.sh:ro
+      - vault_approle_bootstrap:/vault-approle-bootstrap:rw
+      - vault_kv_bootstrap:/vault-kv-bootstrap:rw
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        IFS= read -r VAULT_TOKEN
+        VAULT_TOKEN=$$(printf '%s' "$$VAULT_TOKEN" | tr -d '\r')
+        export VAULT_TOKEN
+        exec /bin/sh /vault-bootstrap-tokens.sh
+    restart: "no"
+    networks:
+      - shared-net
+
+  vault-approle-init:
+    image: hashicorp/vault:1.16
+    depends_on:
+      vault-unseal:
+        condition: service_completed_successfully
+    environment:
+      - VAULT_ADDR=http://vault:8200
+
+      - BFF_VAULT_APPROLE_NAME=bff-role
+      - WS_CHAT_VAULT_APPROLE_NAME=ws-chat-role
+
+      - BFF_BOOTSTRAP_TOKEN_FILE=/vault-approle-bootstrap/bootstrap-bff.token
+      - WS_CHAT_BOOTSTRAP_TOKEN_FILE=/vault-approle-bootstrap/bootstrap-ws-chat.token
+
+      - BFF_OUT_ENV_FILE=/vault-bff-credentials/bff-vault-approle.env
+      - WS_CHAT_OUT_ENV_FILE=/vault-chat-credentials/ws-chat-vault-approle.env
+    volumes:
+      - vault_approle_bootstrap:/vault-approle-bootstrap:ro
+      - vault_bff_credentials:/vault-bff-credentials:rw
+      - vault_chat_credentials:/vault-chat-credentials:rw
+      - ./vault-approle-init.sh:/vault-approle-init.sh:ro
+    entrypoint: ["/bin/sh", "/vault-approle-init.sh"]
+    restart: "no"
+    networks:
+      - shared-net
+
+  # в скрипте включаем kv secrets engine
+  vault-kv-init:
+    build:
+      context: .
+      dockerfile: Dockerfile.vault-bootstrap
+    depends_on:
+      vault-unseal:
+        condition: service_completed_successfully
+    environment:
+      VAULT_ADDR: http://vault:8200
+      KV_BOOTSTRAP_TOKEN_FILE: /vault-kv-bootstrap/bootstrap-kv.token
+
+      BFF_POSTGRES_USER: ${BFF_POSTGRES_USER:?BFF_POSTGRES_USER is required}
+      BFF_POSTGRES_PASSWORD: ${BFF_POSTGRES_PASSWORD:?BFF_POSTGRES_PASSWORD is required}
+      BFF_R2DBC_URL: ${BFF_R2DBC_URL:?BFF_R2DBC_URL is required}
+
+      CHAT_POSTGRES_USER: ${CHAT_POSTGRES_USER:?CHAT_POSTGRES_USER is required}
+      CHAT_POSTGRES_PASSWORD: ${CHAT_POSTGRES_PASSWORD:?CHAT_POSTGRES_PASSWORD is required}
+      CHAT_R2DBC_URL: ${CHAT_R2DBC_URL:?CHAT_R2DBC_URL is required}
+      CHAT_JDBC_URL: ${CHAT_JDBC_URL:?CHAT_JDBC_URL is required}
+
+      MINIO_APP_ACCESS_KEY: ${MINIO_APP_ACCESS_KEY:?MINIO_APP_ACCESS_KEY is required}
+      MINIO_APP_SECRET_KEY: ${MINIO_APP_SECRET_KEY:?MINIO_APP_SECRET_KEY is required}
+
+    volumes:
+      - ./vault-kv-init.sh:/vault-kv-init.sh:ro
+      - vault_kv_bootstrap:/vault-kv-bootstrap:ro
+    entrypoint: ["/bin/sh", "/vault-kv-init.sh"]
+    restart: "no"
+    networks:
+      - shared-net
+# networks:
+#   shared-net:
+#     external: true
+#     name: shared-net
+
+volumes:
+  vault_data:
+  vault_audit_data:
+  vault_kv_bootstrap:
+  vault_approle_bootstrap:
+  vault_bff_credentials:
+  vault_chat_credentials:

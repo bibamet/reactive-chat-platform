@@ -1,0 +1,121 @@
+spring:
+  application:
+    name: OAuth2LogInKeyCloak
+
+  cloud:
+    vault:
+      uri: ${SPRING_CLOUD_VAULT_URI:http://vault:8200}
+      authentication: approle
+      fail-fast: true
+      app-role:
+        role-id: ${VAULT_ROLE_ID}
+        secret-id: ${VAULT_SECRET_ID}
+  #      authentication: token
+#      token: ${VAULT_TOKEN}
+#      kv:
+#        enabled: true
+#        backend: kv
+#        default-context: bff/db
+#        profile-separator: "-"
+
+  security:
+    oauth2:
+      client:
+        registration:
+          keycloak-oidc:
+            client-id: ${OAUTH_CLIENT_ID:demo-spa}
+            client-authentication-method: none
+            authorization-grant-type: authorization_code
+            scope:
+              - openid
+              - profile
+              - email
+#              - offline_access
+            redirect-uri: ${OAUTH_REDIRECT_URI:{baseUrl}/login/oauth2/code/{registrationId}}
+        provider:
+          keycloak-oidc:
+            issuer-uri: ${OAUTH_ISSUER_URI:http://localhost:8084/realms/demo}
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      timeout: ${SPRING_DATA_REDIS_TIMEOUT:2000}
+
+  session:
+    timeout: 30m
+    redis:
+      namespace: bff:sessions
+      flush-mode: on_save
+      save-mode: on_set_attribute
+
+  r2dbc:
+    url: ${url}
+    username: ${username}
+    password: ${password}
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka-chat:9092}
+    consumer:
+      group-id: bff-notifications
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "ru.itpark.chateventscontracts.contracts"
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: ru.itpark.chateventscontracts.contracts.ChatMessageSentEvent
+    listener:
+      ack-mode: manual
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+
+server:
+  port: ${SERVER_PORT:8085}
+  forward-headers-strategy: framework
+
+app:
+  user-cache-key: cache:user
+  refresh-key-store: auth:refresh
+  blacklist-key-store: auth:blacklist
+  redis:
+    namespace: bff
+    ttl:
+      oauth2-refresh-seconds: 2592000
+      oauth2-access-min-seconds: 60
+      oidc-session-seconds: 43200
+      blacklist-seconds: 2592000
+  kafka:
+    group-id: bff-notifications
+    topics:
+      chat-messages: chat-messages
+      group-id: bff-notifications
+grpc:
+  client:
+    chat-service:
+      address: static://app:9090
+      negotiation-type: plaintext
+logging:
+  level:
+    org.apache.kafka.clients.consumer.internals: WARN
+
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+---
+
+spring:
+  config:
+    activate:
+      on-profile: "!test"
+    import: vault:///kv/bff/db

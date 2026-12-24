@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+import "google/protobuf/timestamp.proto";
+
+package chat;
+
+option java_package = "ru.itpark.grpc.chat";
+option java_multiple_files = true;
+
+service ChatService {
+  rpc GetChatById (GetChatByIdRequest) returns (GetChatByIdResponse);
+  rpc GetChatMessages (GetChatMessagesRequest) returns (stream GetChatMessagesResponse);
+}
+
+message GetChatByIdRequest {
+  int64 id = 1;
+}
+
+message GetChatByIdResponse {
+  int64 id = 1;
+  string title = 2;
+  int64 created_by = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message GetChatMessagesRequest {
+  int64 chat_id = 1;
+  int32 limit = 2;
+}
+
+message GetChatMessagesResponse {
+  int64 id = 1;
+  int64 chat_id = 2;
+  int64 sender_id = 3;
+  string text = 4;
+  google.protobuf.Timestamp timestamp = 5;
+  string message_id = 6;
+}

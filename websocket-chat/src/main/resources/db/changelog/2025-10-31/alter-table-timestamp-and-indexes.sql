@@ -1,0 +1,16 @@
+ALTER TABLE chat_participant DROP CONSTRAINT IF EXISTS chat_participant_user_fk;
+ALTER TABLE chat_participant ADD CONSTRAINT chat_participant_user_fk FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE chat_participant ALTER COLUMN joined_at TYPE timestamptz USING joined_at AT TIME ZONE 'UTC';
+ALTER TABLE chat_participant DROP CONSTRAINT IF EXISTS chat_participant_chat_fk;
+ALTER TABLE chat_participant ADD CONSTRAINT chat_participant_chat_fk FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE;
+ALTER TABLE messages DROP CONSTRAINT IF EXISTS messages_sender_fk;
+ALTER TABLE messages ADD CONSTRAINT messages_sender_fk FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE messages ALTER COLUMN timestamp TYPE timestamptz USING timestamp AT TIME ZONE 'UTC';
+ALTER TABLE messages DROP CONSTRAINT IF EXISTS messages_chat_fk;
+ALTER TABLE messages ADD CONSTRAINT messages_chat_fk FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE;
+CREATE INDEX IF NOT EXISTS idx_messages_chat_id ON messages(chat_id);
+CREATE INDEX IF NOT EXISTS idx_messages_sender_id ON messages(sender_id);
+CREATE INDEX IF NOT EXISTS idx_chat_participant_user_id ON chat_participant(user_id);
+ALTER TABLE messages ALTER COLUMN timestamp SET DEFAULT now();
+ALTER TABLE chat_participant ALTER COLUMN joined_at SET DEFAULT now();
+ALTER TABLE messages RENAME COLUMN timestamp TO created_at;
